@@ -43,6 +43,20 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   同时把 `android.versionCode` / `ios.buildNumber` 各 +1（缺字段就补 1）—— 只改前一个
   是老事故（Play 直接拒、TestFlight 上传报重复）。脚本校验 `x.y.z`、拒同版本、
   落盘前 `JSON.parse` 复验。
+- **每次改版本号的固定收尾（缺一不可，别只改完 `app.json` 就结束）**：
+  1. 跑 `bash tool/version.sh X.Y.Z`，提交并 push 到 `main`（`chore(release): 版本号 …`）。
+  2. 汇总**本版本**改动：以 `git log --oneline <上一个 tag>..HEAD`（没有上一个 tag 就看
+     上一次版本提交之后）为底，按「新增 / 修复 / 优化」写成面向用户的 GitHub Release 正文。
+  3. 打并推送 tag：`git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`。
+     `v*` tag 会触发 `.github/workflows/release.yml` 强制出包，`publish` 任务把
+     Android APK + iOS IPA 挂到同名 GitHub Release。
+  4. 把第 2 步的正文写进 GitHub Release：提前创建用
+     `gh release create vX.Y.Z --title "vX.Y.Z" --notes "…"`（或用临时 notes 文件，
+     用完删掉别提交）；如果 workflow 已经用 `--generate-notes` 建好了，就用
+     `gh release edit vX.Y.Z --notes "…"` 覆盖。提前创建的 Release 会被 `publish`
+     复用，只往上面追加两个安装包。
+  5. 用 `gh release view vX.Y.Z --json assets` 或 Actions 页面确认 Release 里同时有
+     `daily-poetry-<版本>-vc<N>.apk` 和 `daily-poetry-<版本>-b<N>.ipa` 两个附件。
 - push 到 main 就跑 `.github/workflows/release.yml`，但**版本没变时只有几秒钟的
   `version` 任务**（跟 `HEAD^` 的 `app.json` 比），包不重出；Actions 页面 `Run workflow`
   强制出一次；`v*` tag 除了出包，`publish` 还会把两个包挂到同名 GitHub Release。
