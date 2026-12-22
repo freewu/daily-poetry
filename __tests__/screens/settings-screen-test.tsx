@@ -466,7 +466,7 @@ describe('<SettingsScreen />', () => {
     expect(screen.getByTestId('ai-provider-field')).toBeTruthy();
     expect(screen.getByText('DeepSeek')).toBeTruthy();
     expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-flash');
     expect(screen.getByTestId('ai-prompt').props.value).toMatch(/古典诗词老师/);
     expect(screen.getByText('每首诗词详情右侧会出现 AI 解读按钮')).toBeTruthy();
 
@@ -486,7 +486,7 @@ describe('<SettingsScreen />', () => {
     await fireEvent.press(screen.getByTestId('ai-enabled-on'));
 
     await fireEvent.changeText(screen.getByTestId('ai-base-url'), 'https://api.deepseek.com/v1');
-    await fireEvent.changeText(screen.getByTestId('ai-model'), 'deepseek-chat');
+    await fireEvent.changeText(screen.getByTestId('ai-model'), 'deepseek-flash');
     await fireEvent.changeText(screen.getByTestId('ai-api-key'), 'sk-abc');
     await fireEvent.changeText(screen.getByTestId('ai-prompt'), '只讲意境');
 
@@ -495,7 +495,7 @@ describe('<SettingsScreen />', () => {
       expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_base_url'"))
         .toEqual({ value: 'https://api.deepseek.com/v1' });
       expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_model'"))
-        .toEqual({ value: 'deepseek-chat' });
+        .toEqual({ value: 'deepseek-flash' });
       expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_api_key'"))
         .toEqual({ value: 'sk-abc' });
       expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_prompt'"))
@@ -508,7 +508,7 @@ describe('<SettingsScreen />', () => {
       `INSERT INTO meta (key, value) VALUES
          ('settings_ai_enabled','on'),
          ('settings_ai_base_url','https://api.deepseek.com/v1'),
-         ('settings_ai_model','deepseek-chat'),
+         ('settings_ai_model','deepseek-flash'),
          ('settings_ai_api_key','sk-abc'),
          ('settings_ai_prompt','只讲意境')`,
     );
@@ -516,7 +516,7 @@ describe('<SettingsScreen />', () => {
     await waitFor(() => expect(screen.getByTestId('ai-base-url')).toBeTruthy());
     expect(screen.getByTestId('ai-enabled-on').props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-flash');
     expect(screen.getByTestId('ai-api-key').props.value).toBe('sk-abc');
     expect(screen.getByTestId('ai-prompt').props.value).toBe('只讲意境');
   });
@@ -529,7 +529,7 @@ describe('<SettingsScreen />', () => {
 
     expect(screen.getByText('DeepSeek')).toBeTruthy();
     expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-flash');
 
     const metaValue = async (key: string) => {
       const row = await asDb(db).getFirstAsync<{ value: string }>(
@@ -599,13 +599,13 @@ describe('<SettingsScreen />', () => {
 
     await chooseProvider('deepseek');
     expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-flash');
 
     // 切到自定义只改 provider 标记，保留当前地址 / 模型供继续编辑
     await chooseProvider('custom');
     expect(screen.getByText('自定义：手动填写下方模型地址与模型')).toBeTruthy();
     expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-flash');
     await waitFor(async () => expect(await metaValue('settings_ai_provider')).toBe('custom'));
 
     // 自定义地址与模型手动填

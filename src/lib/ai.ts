@@ -21,7 +21,7 @@ export const AI_CHAT_PREFIX = 'ai_chat:';
 export const AI_CHAT_MAX = 40;
 
 export const AI_DEFAULT_BASE_URL = 'https://api.deepseek.com/v1';
-export const AI_DEFAULT_MODEL = 'deepseek-chat';
+export const AI_DEFAULT_MODEL = 'deepseek-flash';
 export const AI_DEFAULT_PROMPT =
   '你是一位博学而温和的古典诗词老师。请用简洁易懂的中文解读这首诗词：先概括意境与情感，再点出关键意象和典故，最后用一两句话总结。避免空泛套话。';
 

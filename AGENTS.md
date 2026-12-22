@@ -267,7 +267,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `settings_ai_model`、`settings_ai_api_key`、`settings_ai_prompt`，全部在 `KEPT_SETTINGS` 里（换库不丢）。
 - Provider（`src/lib/ai.ts` 的 `AI_PROVIDERS`）用 `src/components/select.tsx` 的 `Select`
   （单选下拉，不是 chip / Segment），**默认 `deepseek`**（`AI_DEFAULT_BASE_URL` /
-  `AI_DEFAULT_MODEL` 也改成了 DeepSeek）。内置 `deepseek / kimi / qwen / hy（混元）/
+  `AI_DEFAULT_MODEL` 也改成了 DeepSeek 的 `deepseek-flash`）。内置 `deepseek / kimi / qwen / hy（混元）/
   bytedance（字节 / 火山方舟）/ glm（智谱）/ xiaomi（小米 MiMo）/ openai` 与 `custom`。
   选内置服务商会把预设的模型地址 + 模型一起写进 `settings_ai_base_url` /
   `settings_ai_model`（仍可在下方手改，改模型不会改 provider 标记）；`custom` 只写 provider 键，

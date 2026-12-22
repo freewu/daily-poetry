@@ -411,7 +411,7 @@ export default function SettingsScreen() {
                   setAi({ ...ai, model: v });
                   setSetting(db, AI_MODEL_KEY, v).catch(() => {});
                 }}
-                hint="请求体里的 model 字段，例如 gpt-4o-mini / deepseek-chat"
+                hint="请求体里的 model 字段，例如 gpt-4o-mini / deepseek-flash"
               />
               <TextField
                 label="API Key"
