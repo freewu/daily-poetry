@@ -4,7 +4,7 @@ import * as Speech from 'expo-speech';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -17,6 +17,18 @@ import {
   type DailyScopeOption,
 } from '@/lib/db';
 import { FontSizeSlider } from '@/components/font-size-slider';
+import {
+  AI_API_KEY_KEY,
+  AI_BASE_URL_KEY,
+  AI_DEFAULT_BASE_URL,
+  AI_DEFAULT_MODEL,
+  AI_DEFAULT_PROMPT,
+  AI_ENABLED_KEY,
+  AI_MODEL_KEY,
+  AI_PROMPT_KEY,
+  getAiConfig,
+  type AiConfig,
+} from '@/lib/ai';
 import { MultiSelect } from '@/components/multi-select';
 import { PoemLines } from '@/components/poem-lines';
 import { Segment } from '@/components/segment';
@@ -53,6 +65,11 @@ const MODES: { key: ThemeMode; label: string }[] = [
   { key: 'auto', label: '跟随系统' },
   { key: 'light', label: '浅色' },
   { key: 'dark', label: '深色' },
+];
+
+const AI_TOGGLE_OPTS: { key: 'off' | 'on'; label: string }[] = [
+  { key: 'off', label: '关闭' },
+  { key: 'on', label: '开启' },
 ];
 
 const PUSH_OPTS: { key: PushPref; label: string; hint: string }[] = [
@@ -92,6 +109,13 @@ export default function SettingsScreen() {
   const [push, setPush] = useState<PushPref>('classic');
   const [gap, setGap] = useState<GapKey>(DEFAULT_GAP_KEY);
   const [rate, setRate] = useState<RateKey>(DEFAULT_RATE_KEY);
+  const [ai, setAi] = useState<AiConfig>({
+    enabled: false,
+    baseUrl: AI_DEFAULT_BASE_URL,
+    model: AI_DEFAULT_MODEL,
+    apiKey: '',
+    prompt: AI_DEFAULT_PROMPT,
+  });
   // 「每日精选」的诗集：能选的（所有集子 + 我的收藏）+ 现在勾了哪几部（默认九部精选）
   const [opts, setOpts] = useState<DailyScopeOption[]>([]);
   const [scope, setScope] = useState<string[]>([]);
@@ -115,8 +139,9 @@ export default function SettingsScreen() {
         getSetting(db, 'settings_daily_gap'),
         getSetting(db, DAILY_SCOPE_KEY),
         dailyScopeOptions(db),
+        getAiConfig(db),
       ])
-        .then(([f, d, ds, pc, ba, sp, sr, sg, sc, os]) => {
+        .then(([f, d, ds, pc, ba, sp, sr, sg, sc, os, aiCfg]) => {
           if (!alive) return;
           setFavCount(f);
           setDays(d);
@@ -124,6 +149,7 @@ export default function SettingsScreen() {
           setGap(gapKeyOf(sg));
           setRate(isRateKey(sr) ? sr : DEFAULT_RATE_KEY);
           setOpts(os);
+          setAi(aiCfg);
           setScope(
             parseDailyScope(
               sc,
@@ -310,6 +336,75 @@ export default function SettingsScreen() {
           </Section>
         ) : null}
 
+        <Section label="AI 解读">
+          <SubLabel text="启用" />
+          <Segment
+            testIDPrefix="ai-enabled"
+            options={AI_TOGGLE_OPTS}
+            value={ai.enabled ? 'on' : 'off'}
+            onChange={(k) => {
+              const next = { ...ai, enabled: k === 'on' };
+              setAi(next);
+              setSetting(db, AI_ENABLED_KEY, next.enabled ? 'on' : 'off').catch(() => {});
+            }}
+            hint={
+              ai.enabled
+                ? '每首诗词详情右侧会出现 AI 解读按钮'
+                : '开启后可在详情页请 AI 解读，并继续追问'
+            }
+          />
+          {ai.enabled ? (
+            <>
+              <TextField
+                label="模型地址"
+                testID="ai-base-url"
+                value={ai.baseUrl}
+                placeholder={AI_DEFAULT_BASE_URL}
+                onChangeText={(v) => {
+                  setAi({ ...ai, baseUrl: v });
+                  setSetting(db, AI_BASE_URL_KEY, v).catch(() => {});
+                }}
+                hint="OpenAI 兼容接口的基础地址（如 https://api.openai.com/v1），也可直接填完整的 /chat/completions 地址"
+              />
+              <TextField
+                label="模型"
+                testID="ai-model"
+                value={ai.model}
+                placeholder={AI_DEFAULT_MODEL}
+                onChangeText={(v) => {
+                  setAi({ ...ai, model: v });
+                  setSetting(db, AI_MODEL_KEY, v).catch(() => {});
+                }}
+                hint="请求体里的 model 字段，例如 gpt-4o-mini / deepseek-chat"
+              />
+              <TextField
+                label="API Key"
+                testID="ai-api-key"
+                value={ai.apiKey}
+                placeholder="sk-…（本地模型可留空）"
+                secureTextEntry
+                onChangeText={(v) => {
+                  setAi({ ...ai, apiKey: v });
+                  setSetting(db, AI_API_KEY_KEY, v).catch(() => {});
+                }}
+                hint="只保存在本机数据库里，随请求以 Bearer 头发给模型服务"
+              />
+              <TextField
+                label="提示词"
+                testID="ai-prompt"
+                value={ai.prompt}
+                placeholder={AI_DEFAULT_PROMPT}
+                multiline
+                onChangeText={(v) => {
+                  setAi({ ...ai, prompt: v });
+                  setSetting(db, AI_PROMPT_KEY, v).catch(() => {});
+                }}
+                hint="作为 system 提示词发给模型；留空则使用默认提示词"
+              />
+            </>
+          ) : null}
+        </Section>
+
         <Section label="外观">
           <Segment testIDPrefix="theme" options={MODES} value={mode} onChange={setMode} />
         </Section>
@@ -359,6 +454,50 @@ function Section({ label, children }: { label: string; children: React.ReactNode
 function SubLabel({ text }: { text: string }) {
   const { colors } = useTheme();
   return <Text style={[styles.subLabel, { color: colors.sub }]}>{text}</Text>;
+}
+
+function TextField({
+  label,
+  testID,
+  value,
+  placeholder,
+  onChangeText,
+  hint,
+  secureTextEntry,
+  multiline,
+}: {
+  label: string;
+  testID: string;
+  value: string;
+  placeholder?: string;
+  onChangeText: (v: string) => void;
+  hint?: string;
+  secureTextEntry?: boolean;
+  multiline?: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <>
+      <SubLabel text={label} />
+      <TextInput
+        testID={testID}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        secureTextEntry={secureTextEntry}
+        multiline={multiline}
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={[
+          styles.input,
+          multiline && styles.inputMultiline,
+          { backgroundColor: colors.bg, borderColor: colors.line, color: colors.text },
+        ]}
+      />
+      {hint ? <Text style={[styles.hint, { color: colors.faint }]}>{hint}</Text> : null}
+    </>
+  );
 }
 
 function Row({
@@ -414,5 +553,15 @@ const styles = StyleSheet.create({
   subLabel: { fontSize: 12, paddingHorizontal: 14, paddingTop: 12, letterSpacing: 1 },
   preview: { borderTopWidth: 1, paddingVertical: 16, paddingHorizontal: 14, marginTop: 4 },
   hint: { fontSize: 12, paddingHorizontal: 14, paddingTop: 0, paddingBottom: 12, lineHeight: 18 },
+  input: {
+    marginHorizontal: 14,
+    marginTop: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
   about: { fontSize: 13, lineHeight: 22, padding: 16 },
 });

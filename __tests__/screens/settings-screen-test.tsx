@@ -447,4 +447,74 @@ describe('<SettingsScreen />', () => {
     expect(db.raw.prepare('SELECT COUNT(*) n FROM favorites').get()).toEqual({ n: 0 });
     alertSpy.mockRestore();
   });
+
+  it('AI 解读默认关闭，配置项收起来；开启后才露出模型地址 / 模型 / Key / 提示词', async () => {
+    const db = await seed();
+    await renderWithTheme(<SettingsScreen />, { db });
+    await waitFor(() => expect(screen.getByTestId('ai-enabled-on')).toBeTruthy());
+
+    expect(screen.getByTestId('ai-enabled-off').props.accessibilityState.selected).toBe(true);
+    expect(screen.queryByTestId('ai-base-url')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('ai-enabled-on'));
+    await waitFor(async () =>
+      expect(
+        await asDb(db).getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_enabled'"),
+      ).toEqual({ value: 'on' }),
+    );
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.openai.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('gpt-4o-mini');
+    expect(screen.getByTestId('ai-prompt').props.value).toMatch(/古典诗词老师/);
+    expect(screen.getByText('每首诗词详情右侧会出现 AI 解读按钮')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('ai-enabled-off'));
+    await waitFor(async () =>
+      expect(
+        await asDb(db).getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_enabled'"),
+      ).toEqual({ value: 'off' }),
+    );
+    expect(screen.queryByTestId('ai-base-url')).toBeNull();
+  });
+
+  it('AI 配置改动逐项落库，再次打开能读回来', async () => {
+    const db = await seed();
+    await renderWithTheme(<SettingsScreen />, { db });
+    await waitFor(() => expect(screen.getByTestId('ai-enabled-on')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('ai-enabled-on'));
+
+    await fireEvent.changeText(screen.getByTestId('ai-base-url'), 'https://api.deepseek.com/v1');
+    await fireEvent.changeText(screen.getByTestId('ai-model'), 'deepseek-chat');
+    await fireEvent.changeText(screen.getByTestId('ai-api-key'), 'sk-abc');
+    await fireEvent.changeText(screen.getByTestId('ai-prompt'), '只讲意境');
+
+    await waitFor(async () => {
+      const dbApi = asDb(db);
+      expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_base_url'"))
+        .toEqual({ value: 'https://api.deepseek.com/v1' });
+      expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_model'"))
+        .toEqual({ value: 'deepseek-chat' });
+      expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_api_key'"))
+        .toEqual({ value: 'sk-abc' });
+      expect(await dbApi.getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_prompt'"))
+        .toEqual({ value: '只讲意境' });
+    });
+
+    // 重新挂载页面：已存的开关与字段都读出来
+    const db2 = await seed();
+    await asDb(db2).runAsync(
+      `INSERT INTO meta (key, value) VALUES
+         ('settings_ai_enabled','on'),
+         ('settings_ai_base_url','https://api.deepseek.com/v1'),
+         ('settings_ai_model','deepseek-chat'),
+         ('settings_ai_api_key','sk-abc'),
+         ('settings_ai_prompt','只讲意境')`,
+    );
+    await renderWithTheme(<SettingsScreen />, { db: db2 });
+    await waitFor(() => expect(screen.getByTestId('ai-base-url')).toBeTruthy());
+    expect(screen.getByTestId('ai-enabled-on').props.accessibilityState.selected).toBe(true);
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    expect(screen.getByTestId('ai-api-key').props.value).toBe('sk-abc');
+    expect(screen.getByTestId('ai-prompt').props.value).toBe('只讲意境');
+  });
 });

@@ -124,7 +124,9 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   覆盖会整份替换 `meta` 表，所以新增偏好设置时**必须**加进 `KEPT_SETTINGS` 白名单，
   否则换库会把用户设置重置（现有：`settings_theme / settings_push / settings_daily_gap /
   settings_daily_collections / settings_script / settings_font / settings_font_size /
-  settings_layout / settings_punct / settings_tts_rate`）。
+  settings_layout / settings_punct / settings_tts_rate / settings_card_size /
+  settings_card_script / settings_card_punct / challenge_log / settings_ai_enabled /
+  settings_ai_base_url / settings_ai_model / settings_ai_api_key / settings_ai_prompt`）。
 
 # 每日推送（作者冷却 / 应景）
 
@@ -257,6 +259,39 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `PoemActions` 不画「朗读」，设置页整段「朗读」（语速 + 试听）也不画。
   查询本身失败一律当作**支持**——查不到就藏功能比留个按钮更糟；有声音但不是中文也算支持
   （那是引擎语言包问题，不该由 App 替用户判断）。
+
+# AI 解读（设置 → 详情页浮动按钮 → 缓存 + 追问）
+
+- 配置全在设置页「AI 解读」段落：总开关 + 开启后才露出的 模型地址 / 模型 / API Key / 提示词。
+  五个键是 `settings_ai_enabled`（`on` / `off`）、`settings_ai_base_url`、`settings_ai_model`、
+  `settings_ai_api_key`、`settings_ai_prompt`，全部在 `KEPT_SETTINGS` 里（换库不丢）。
+  地址 / 模型没改过用默认 `https://api.openai.com/v1` / `gpt-4o-mini` / 一段解读提示词；
+  用户把地址或模型清空就保留为空，发起请求时直接提示去设置里填。API Key 允许留空
+  （本地模型），为空时不发 `Authorization` 头。
+- 网络 / 协议逻辑在 `src/lib/ai.ts`（纯函数 + 一个 fetch 封装）：
+  - `chatEndpointOf()`：已是 `/chat/completions` 原样用；末段像版本号（`/v1`、`/v4`）
+    补 `/chat/completions`；裸域名按 OpenAI 习惯补 `/v1/chat/completions`。
+  - 标准 OpenAI 兼容 `POST`，body 是 `{ model, messages, stream: false }`；
+    `messages` = `system`（提示词，空则默认）+ `user`（诗词原文，`poemMessageOf()`）+
+    缓存里的历史对话。响应正文认 `choices[0].message.content` 的 string 或 parts 数组。
+  - 非 2xx 优先展示接口返回的 `error.message`；网络异常 / 超时（60s AbortController）也转成
+    可直接展示的中文文案。
+- 缓存按诗 id 存 meta KV：`ai_chat:<poemId>`，内容是 `AiTurn[]`：
+  `[{ role: 'assistant', content: '初次解读' }, { role: 'user', content: '追问' }, …]`
+  （**首次的诗词原文不进缓存**，每次请求现拼）。`parseAiTurns()` 会过滤脏角色 / 空内容，
+  只留最近 `AI_CHAT_MAX = 40` 条。`ai_chat:*` **故意不放进 `KEPT_SETTINGS`**：换库后诗 id
+  可能指向另一首，旧解读一起清掉。
+- `src/components/ai-assistant.tsx` 是详情页右侧浮动按钮（`testID="ai-float"`）+ 底部
+  `Modal` 对话面板：点开时先 `loadAiChat()`，有缓存直接展示且**不发请求**；没有才自动发
+  第一次解读并写回缓存。已有解读后底部输入框可继续追问，每一轮都会带上历史消息、成功就
+  追加进同一份缓存；失败时回滚这次 question、把文字放回输入框、已有解读保留。
+  - 只有 `settings_ai_enabled` 开启时 `src/app/poem/[id].tsx` 才挂 `<AiAssistant/>`，
+    并按 `poem.id` 做 `key`（翻日换诗会重新挂载）；详情页用 `useFocusEffect` 重读配置，
+    从设置页改完回来立刻生效。
+  - 组件 testID：`ai-float / ai-panel / ai-close / ai-backdrop / ai-loading / ai-msg-<i> /
+    ai-typing / ai-error / ai-retry / ai-input / ai-send`。测试里 `global.fetch` 直接打桩，
+    `__tests__/ai-test.ts` 测纯函数 / 缓存 / 请求，`__tests__/screens/poem-ai-test.tsx` 测
+    按钮条件、缓存命中、追问与失败重试。
 
 # 诗词卡片（截图 → 相册 → 分享）
 

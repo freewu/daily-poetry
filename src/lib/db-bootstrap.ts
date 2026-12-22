@@ -54,6 +54,13 @@ export const KEPT_SETTINGS = [
   'settings_card_punct',
   // 挑战战绩（见 lib/challenge.ts 的 CHALLENGE_LOG_KEY）：换库不该把战绩清空
   'challenge_log',
+  // AI 解读的开关 / 模型配置（见 lib/ai.ts）：换库不用重新填一遍
+  // 注意：`ai_chat:*` 对话缓存故意不在白名单里 —— 换库后诗 id 可能对不上。
+  'settings_ai_enabled',
+  'settings_ai_base_url',
+  'settings_ai_model',
+  'settings_ai_api_key',
+  'settings_ai_prompt',
 ] as const;
 
 /** 抄出旧库里的收藏、足迹与偏好设置 */

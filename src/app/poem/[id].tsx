@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AiAssistant } from '@/components/ai-assistant';
 import { PoemActions } from '@/components/poem-actions';
 import { PoemCard } from '@/components/poem-card';
 import { ScreenBar } from '@/components/screen-bar';
+import { getAiConfig, type AiConfig } from '@/lib/ai';
 import { dailyPrefs, pickForDateCached } from '@/lib/daily-cache';
 import { getPoem, rememberDay, shiftDayStr, todayStr } from '@/lib/db';
 import { localizePoem } from '@/lib/script';
@@ -33,6 +35,7 @@ export default function PoemScreen() {
   const [date, setDate] = useState(initialDate);
   const [poem, setPoem] = useState<Poem | null>(null);
   const [missing, setMissing] = useState(false);
+  const [ai, setAi] = useState<AiConfig | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -64,6 +67,19 @@ export default function PoemScreen() {
       alive = false;
     };
   }, [db, dailyMode, date, params.id]);
+
+  // 从设置页回来时重新读一遍 AI 开关与配置
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      getAiConfig(db)
+        .then((cfg) => alive && setAi(cfg))
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, [db]),
+  );
 
   const isFuture = date >= todayStr();
   const shift = (d: number) => setDate((x) => shiftDayStr(x, d));
@@ -116,6 +132,8 @@ export default function PoemScreen() {
           />
         </View>
       ) : null}
+
+      {poem && ai?.enabled ? <AiAssistant key={poem.id} poem={poem} config={ai} /> : null}
     </View>
   );
 }
