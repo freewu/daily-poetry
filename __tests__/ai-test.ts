@@ -9,6 +9,7 @@ import {
   AI_ENABLED_KEY,
   AI_MODEL_KEY,
   AI_PROMPT_KEY,
+  AI_PROVIDERS,
   aiChatKeyOf,
   buildChatMessages,
   chatEndpointOf,
@@ -18,7 +19,9 @@ import {
   parseAiEnabled,
   parseAiTurns,
   poemMessageOf,
+  providerPresetOf,
   requestAiChat,
+  resolveAiProvider,
   saveAiChat,
   type AiConfig,
 } from '@/lib/ai';
@@ -270,5 +273,72 @@ describe('requestAiChat', () => {
     await expect(requestAiChat(config, poem, [])).rejects.toThrow(
       '网络请求失败：Network down',
     );
+  });
+});
+
+describe('内置 Provider', () => {
+  it('包含 deepseek / kimi / qwen / hy / 字节 / glm / 小米 / openai / custom，且预设有地址和模型', () => {
+    const keys = AI_PROVIDERS.map((p) => p.key);
+    expect(keys).toEqual([
+      'deepseek',
+      'kimi',
+      'qwen',
+      'hy',
+      'bytedance',
+      'glm',
+      'xiaomi',
+      'openai',
+      'custom',
+    ]);
+    for (const p of AI_PROVIDERS) {
+      if (p.key === 'custom') continue;
+      expect(p.baseUrl).toMatch(/^https:\/\//);
+      expect(p.model.length).toBeGreaterThan(0);
+    }
+    expect(providerPresetOf('deepseek').baseUrl).toBe('https://api.deepseek.com/v1');
+    expect(providerPresetOf('deepseek').model).toBe('deepseek-chat');
+    expect(providerPresetOf('kimi').baseUrl).toBe('https://api.moonshot.cn/v1');
+    expect(providerPresetOf('qwen').model).toBe('qwen-plus');
+    expect(providerPresetOf('hy').baseUrl).toBe('https://api.hunyuan.cloud.tencent.com/v1');
+    expect(providerPresetOf('bytedance').baseUrl).toBe('https://ark.cn-beijing.volces.com/api/v3');
+    expect(providerPresetOf('glm').baseUrl).toBe('https://open.bigmodel.cn/api/paas/v4');
+    expect(providerPresetOf('xiaomi').baseUrl).toBe('https://api.xiaomimimo.com/v1');
+    expect(providerPresetOf('unknown' as never).key).toBe('custom');
+  });
+
+  it('默认 deepseek；已存合法 provider 直接用，老库没存时按地址 + 模型反推', () => {
+    expect(AI_DEFAULT_BASE_URL).toBe('https://api.deepseek.com/v1');
+    expect(AI_DEFAULT_MODEL).toBe('deepseek-chat');
+    const deepseek: AiConfig = {
+      enabled: true,
+      baseUrl: AI_DEFAULT_BASE_URL,
+      model: AI_DEFAULT_MODEL,
+      apiKey: '',
+      prompt: '',
+    };
+    const openai: AiConfig = {
+      enabled: true,
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: '',
+      prompt: '',
+    };
+    expect(resolveAiProvider('glm', deepseek)).toBe('glm');
+    expect(resolveAiProvider('custom', deepseek)).toBe('custom');
+    expect(resolveAiProvider(null, deepseek)).toBe('deepseek');
+    expect(resolveAiProvider(null, openai)).toBe('openai');
+    expect(
+      resolveAiProvider(null, {
+        baseUrl: 'https://api.deepseek.com/v1/',
+        model: 'deepseek-chat',
+      }),
+    ).toBe('deepseek');
+    expect(
+      resolveAiProvider(null, {
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-reasoner',
+      }),
+    ).toBe('custom');
+    expect(resolveAiProvider('bogus', deepseek)).toBe('deepseek');
   });
 });

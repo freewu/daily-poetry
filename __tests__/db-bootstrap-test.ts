@@ -47,7 +47,8 @@ describe('snapshotUserData', () => {
          ('settings_card_punct', 'space'), ('challenge_log', '[{"at":"2026-11-05"}]'),
          ('settings_ai_enabled', 'on'), ('settings_ai_base_url', 'https://api.openai.com/v1'),
          ('settings_ai_model', 'gpt-4o-mini'), ('settings_ai_api_key', 'sk-x'),
-         ('settings_ai_prompt', '解读一下'), ('ai_chat:1', '[{"role":"assistant","content":"旧"}]'),
+         ('settings_ai_prompt', '解读一下'), ('settings_ai_provider', 'deepseek'),
+         ('ai_chat:1', '[{"role":"assistant","content":"旧"}]'),
          ('daily_picks', '{"2026-11-06":{"id":3,"key":"classic|7","themed":false}}'),
          ('dataset', 'standard')`,
     );
@@ -70,6 +71,7 @@ describe('snapshotUserData', () => {
       settings_ai_model: 'gpt-4o-mini',
       settings_ai_api_key: 'sk-x',
       settings_ai_prompt: '解读一下',
+      settings_ai_provider: 'deepseek',
     });
     // 每日一诗的隔夜缓存**故意不保留**：里面的 id 指向的是旧库的诗
     expect(plan.settings.daily_picks).toBeUndefined();

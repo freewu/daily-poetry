@@ -126,7 +126,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   settings_daily_collections / settings_script / settings_font / settings_font_size /
   settings_layout / settings_punct / settings_tts_rate / settings_card_size /
   settings_card_script / settings_card_punct / challenge_log / settings_ai_enabled /
-  settings_ai_base_url / settings_ai_model / settings_ai_api_key / settings_ai_prompt`）。
+  settings_ai_base_url / settings_ai_model / settings_ai_api_key / settings_ai_prompt / settings_ai_provider`）。
 
 # 每日推送（作者冷却 / 应景）
 
@@ -262,9 +262,18 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 
 # AI 解读（设置 → 详情页浮动按钮 → 缓存 + 追问）
 
-- 配置全在设置页「AI 解读」段落：总开关 + 开启后才露出的 模型地址 / 模型 / API Key / 提示词。
-  五个键是 `settings_ai_enabled`（`on` / `off`）、`settings_ai_base_url`、`settings_ai_model`、
-  `settings_ai_api_key`、`settings_ai_prompt`，全部在 `KEPT_SETTINGS` 里（换库不丢）。
+- 配置全在设置页「AI 解读」段落：总开关 + 开启后才露出的 Provider / 模型地址 / 模型 / API Key / 提示词。
+  键是 `settings_ai_enabled`（`on` / `off`）、`settings_ai_provider`、`settings_ai_base_url`、
+  `settings_ai_model`、`settings_ai_api_key`、`settings_ai_prompt`，全部在 `KEPT_SETTINGS` 里（换库不丢）。
+- Provider（`src/lib/ai.ts` 的 `AI_PROVIDERS`）用 `src/components/select.tsx` 的 `Select`
+  （单选下拉，不是 chip / Segment），**默认 `deepseek`**（`AI_DEFAULT_BASE_URL` /
+  `AI_DEFAULT_MODEL` 也改成了 DeepSeek）。内置 `deepseek / kimi / qwen / hy（混元）/
+  bytedance（字节 / 火山方舟）/ glm（智谱）/ xiaomi（小米 MiMo）/ openai` 与 `custom`。
+  选内置服务商会把预设的模型地址 + 模型一起写进 `settings_ai_base_url` /
+  `settings_ai_model`（仍可在下方手改，改模型不会改 provider 标记）；`custom` 只写 provider 键，
+  保留当前地址 / 模型让用户改成任意 OpenAI 兼容服务。`resolveAiProvider()` 优先认已存的合法键，
+  旧库没有这个键时按已存地址 + 模型反推预设（对不上算 `custom`）。
+  - 注意 OpenAI Key 与其它服务的 Key 共用同一个 `settings_ai_api_key`，切换服务商后要自己换 Key。
   地址 / 模型没改过用默认 `https://api.openai.com/v1` / `gpt-4o-mini` / 一段解读提示词；
   用户把地址或模型清空就保留为空，发起请求时直接提示去设置里填。API Key 允许留空
   （本地模型），为空时不发 `Authorization` 头。

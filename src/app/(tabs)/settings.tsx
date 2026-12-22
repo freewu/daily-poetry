@@ -26,12 +26,18 @@ import {
   AI_ENABLED_KEY,
   AI_MODEL_KEY,
   AI_PROMPT_KEY,
+  AI_PROVIDER_KEY,
+  AI_PROVIDERS,
   getAiConfig,
+  providerPresetOf,
+  resolveAiProvider,
   type AiConfig,
+  type AiProviderKey,
 } from '@/lib/ai';
 import { MultiSelect } from '@/components/multi-select';
 import { PoemLines } from '@/components/poem-lines';
 import { Segment } from '@/components/segment';
+import { Select } from '@/components/select';
 import {
   DAILY_FAVORITES,
   DAILY_SCOPE_KEY,
@@ -116,6 +122,7 @@ export default function SettingsScreen() {
     apiKey: '',
     prompt: AI_DEFAULT_PROMPT,
   });
+  const [aiProvider, setAiProvider] = useState<AiProviderKey>('deepseek');
   // 「每日精选」的诗集：能选的（所有集子 + 我的收藏）+ 现在勾了哪几部（默认九部精选）
   const [opts, setOpts] = useState<DailyScopeOption[]>([]);
   const [scope, setScope] = useState<string[]>([]);
@@ -140,8 +147,9 @@ export default function SettingsScreen() {
         getSetting(db, DAILY_SCOPE_KEY),
         dailyScopeOptions(db),
         getAiConfig(db),
+        getSetting(db, AI_PROVIDER_KEY),
       ])
-        .then(([f, d, ds, pc, ba, sp, sr, sg, sc, os, aiCfg]) => {
+        .then(([f, d, ds, pc, ba, sp, sr, sg, sc, os, aiCfg, aiProviderRaw]) => {
           if (!alive) return;
           setFavCount(f);
           setDays(d);
@@ -150,6 +158,7 @@ export default function SettingsScreen() {
           setRate(isRateKey(sr) ? sr : DEFAULT_RATE_KEY);
           setOpts(os);
           setAi(aiCfg);
+          setAiProvider(resolveAiProvider(aiProviderRaw, aiCfg));
           setScope(
             parseDailyScope(
               sc,
@@ -187,6 +196,16 @@ export default function SettingsScreen() {
       : meta.dataset === 'standard'
         ? '诗歌词曲全库'
         : '—';
+
+  const chooseAiProvider = (key: AiProviderKey) => {
+    setAiProvider(key);
+    setSetting(db, AI_PROVIDER_KEY, key).catch(() => {});
+    if (key === 'custom') return;
+    const preset = providerPresetOf(key);
+    setAi({ ...ai, baseUrl: preset.baseUrl, model: preset.model });
+    setSetting(db, AI_BASE_URL_KEY, preset.baseUrl).catch(() => {});
+    setSetting(db, AI_MODEL_KEY, preset.model).catch(() => {});
+  };
 
   // 勾中的集子一共多少首（都整部进池，所以这就是池子大小）
   const scopeCount = opts.filter((o) => scope.includes(o.id)).reduce((n, o) => n + o.count, 0);
@@ -355,6 +374,23 @@ export default function SettingsScreen() {
           />
           {ai.enabled ? (
             <>
+              <SubLabel text="Provider" />
+              <Select
+                testIDPrefix="ai-provider"
+                title="选择 Provider"
+                options={AI_PROVIDERS.map((p) => ({
+                  key: p.key,
+                  label: p.label,
+                  hint: p.key === 'custom' ? '自己填地址和模型' : p.model,
+                }))}
+                value={aiProvider}
+                onChange={chooseAiProvider}
+                hint={
+                  aiProvider === 'custom'
+                    ? '自定义：手动填写下方模型地址与模型'
+                    : `${providerPresetOf(aiProvider).label} 已预填下方模型地址与模型，仍可手动修改`
+                }
+              />
               <TextField
                 label="模型地址"
                 testID="ai-base-url"

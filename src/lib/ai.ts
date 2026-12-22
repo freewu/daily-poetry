@@ -13,16 +13,116 @@ export const AI_BASE_URL_KEY = 'settings_ai_base_url';
 export const AI_MODEL_KEY = 'settings_ai_model';
 export const AI_API_KEY_KEY = 'settings_ai_api_key';
 export const AI_PROMPT_KEY = 'settings_ai_prompt';
+export const AI_PROVIDER_KEY = 'settings_ai_provider';
 
 /** 对话缓存键前缀：`ai_chat:<poemId>` */
 export const AI_CHAT_PREFIX = 'ai_chat:';
 /** 缓存最多留多少条消息（超过就丢最早的，避免 meta 里单条 KV 越滚越大） */
 export const AI_CHAT_MAX = 40;
 
-export const AI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-export const AI_DEFAULT_MODEL = 'gpt-4o-mini';
+export const AI_DEFAULT_BASE_URL = 'https://api.deepseek.com/v1';
+export const AI_DEFAULT_MODEL = 'deepseek-chat';
 export const AI_DEFAULT_PROMPT =
   '你是一位博学而温和的古典诗词老师。请用简洁易懂的中文解读这首诗词：先概括意境与情感，再点出关键意象和典故，最后用一两句话总结。避免空泛套话。';
+
+/** 内置服务商（`hy` = 腾讯混元）+ 自定义 */
+export type AiProviderKey =
+  | 'deepseek'
+  | 'kimi'
+  | 'qwen'
+  | 'hy'
+  | 'bytedance'
+  | 'glm'
+  | 'xiaomi'
+  | 'openai'
+  | 'custom';
+
+export interface AiProviderPreset {
+  key: AiProviderKey;
+  label: string;
+  /** 预填的 API 基础地址（custom 为空，由用户自己填） */
+  baseUrl: string;
+  /** 预填的模型名（custom 为空） */
+  model: string;
+}
+
+/**
+ * 设置页「Provider」列表：选中内置服务商会把 baseUrl / model 一起预填，
+ * 仍然可以在下面手动改；`custom` 什么都不动，完全自己填。
+ */
+export const AI_PROVIDERS: AiProviderPreset[] = [
+  {
+    key: 'deepseek',
+    label: 'DeepSeek',
+    baseUrl: AI_DEFAULT_BASE_URL,
+    model: AI_DEFAULT_MODEL,
+  },
+  {
+    key: 'kimi',
+    label: 'Kimi',
+    baseUrl: 'https://api.moonshot.cn/v1',
+    model: 'moonshot-v1-8k',
+  },
+  {
+    key: 'qwen',
+    label: '通义千问',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    model: 'qwen-plus',
+  },
+  {
+    key: 'hy',
+    label: '混元',
+    baseUrl: 'https://api.hunyuan.cloud.tencent.com/v1',
+    model: 'hunyuan-turbos-latest',
+  },
+  {
+    key: 'bytedance',
+    label: '字节',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+    model: 'doubao-seed-1-6-250615',
+  },
+  {
+    key: 'glm',
+    label: 'GLM',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'glm-4-flash',
+  },
+  {
+    key: 'xiaomi',
+    label: '小米',
+    baseUrl: 'https://api.xiaomimimo.com/v1',
+    model: 'mimo-v2-flash',
+  },
+  {
+    key: 'openai',
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    model: 'gpt-4o-mini',
+  },
+  { key: 'custom', label: '自定义', baseUrl: '', model: '' },
+];
+
+export function providerPresetOf(key: AiProviderKey): AiProviderPreset {
+  return AI_PROVIDERS.find((p) => p.key === key) ?? AI_PROVIDERS[AI_PROVIDERS.length - 1];
+}
+
+/**
+ * 读 provider：存过合法键就认它；旧版本没有这个键时按已存的地址 / 模型反推
+ * （对上某个内置预设就是它，否则算自定义，避免把用户手填的地址显示成 OpenAI）。
+ */
+export function resolveAiProvider(
+  raw: string | null | undefined,
+  config: Pick<AiConfig, 'baseUrl' | 'model'>,
+): AiProviderKey {
+  const known = AI_PROVIDERS.find((p) => p.key === raw);
+  if (known) return known.key;
+  const base = config.baseUrl.trim().replace(/\/+$/, '');
+  const model = config.model.trim();
+  const hit = AI_PROVIDERS.find(
+    (p) => p.key !== 'custom' && p.baseUrl.replace(/\/+$/, '') === base && p.model === model,
+  );
+  return hit ? hit.key : 'custom';
+}
 
 export interface AiConfig {
   enabled: boolean;

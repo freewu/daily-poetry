@@ -455,6 +455,7 @@ describe('<SettingsScreen />', () => {
 
     expect(screen.getByTestId('ai-enabled-off').props.accessibilityState.selected).toBe(true);
     expect(screen.queryByTestId('ai-base-url')).toBeNull();
+    expect(screen.queryByTestId('ai-provider-field')).toBeNull();
 
     await fireEvent.press(screen.getByTestId('ai-enabled-on'));
     await waitFor(async () =>
@@ -462,8 +463,10 @@ describe('<SettingsScreen />', () => {
         await asDb(db).getFirstAsync("SELECT value FROM meta WHERE key = 'settings_ai_enabled'"),
       ).toEqual({ value: 'on' }),
     );
-    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.openai.com/v1');
-    expect(screen.getByTestId('ai-model').props.value).toBe('gpt-4o-mini');
+    expect(screen.getByTestId('ai-provider-field')).toBeTruthy();
+    expect(screen.getByText('DeepSeek')).toBeTruthy();
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
     expect(screen.getByTestId('ai-prompt').props.value).toMatch(/古典诗词老师/);
     expect(screen.getByText('每首诗词详情右侧会出现 AI 解读按钮')).toBeTruthy();
 
@@ -516,5 +519,101 @@ describe('<SettingsScreen />', () => {
     expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
     expect(screen.getByTestId('ai-api-key').props.value).toBe('sk-abc');
     expect(screen.getByTestId('ai-prompt').props.value).toBe('只讲意境');
+  });
+
+  it('AI 解读 Provider 用 select 选择，默认 DeepSeek，内置字节 / GLM / 小米等与自定义', async () => {
+    const db = await seed();
+    await renderWithTheme(<SettingsScreen />, { db });
+    await waitFor(() => expect(screen.getByTestId('ai-enabled-on')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('ai-enabled-on'));
+
+    expect(screen.getByText('DeepSeek')).toBeTruthy();
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+
+    const metaValue = async (key: string) => {
+      const row = await asDb(db).getFirstAsync<{ value: string }>(
+        'SELECT value FROM meta WHERE key = ?',
+        key,
+      );
+      return row?.value;
+    };
+    const openSelect = async () => {
+      await fireEvent.press(screen.getByTestId('ai-provider-field'));
+    };
+    const chooseProvider = async (key: string) => {
+      await openSelect();
+      await fireEvent.press(screen.getByTestId(`ai-provider-option-${key}`));
+    };
+
+    await openSelect();
+    expect(screen.getByTestId('ai-provider-option-deepseek').props.accessibilityState.checked)
+      .toBe(true);
+    await fireEvent.press(screen.getByTestId('ai-provider-backdrop'));
+    expect(screen.queryByTestId('ai-provider-option-deepseek')).toBeNull();
+
+    await openSelect();
+    await fireEvent.press(screen.getByTestId('ai-provider-done'));
+    expect(screen.queryByTestId('ai-provider-option-deepseek')).toBeNull();
+
+    await chooseProvider('kimi');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.moonshot.cn/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('moonshot-v1-8k');
+    await waitFor(async () => {
+      expect(await metaValue('settings_ai_provider')).toBe('kimi');
+      expect(await metaValue('settings_ai_base_url')).toBe('https://api.moonshot.cn/v1');
+      expect(await metaValue('settings_ai_model')).toBe('moonshot-v1-8k');
+    });
+
+    await chooseProvider('qwen');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe(
+      'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    );
+    expect(screen.getByTestId('ai-model').props.value).toBe('qwen-plus');
+
+    await chooseProvider('hy');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe(
+      'https://api.hunyuan.cloud.tencent.com/v1',
+    );
+    expect(screen.getByTestId('ai-model').props.value).toBe('hunyuan-turbos-latest');
+
+    await chooseProvider('bytedance');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe(
+      'https://ark.cn-beijing.volces.com/api/v3',
+    );
+    expect(screen.getByTestId('ai-model').props.value).toBe('doubao-seed-1-6-250615');
+
+    await chooseProvider('glm');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe(
+      'https://open.bigmodel.cn/api/paas/v4',
+    );
+    expect(screen.getByTestId('ai-model').props.value).toBe('glm-4-flash');
+
+    await chooseProvider('xiaomi');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.xiaomimimo.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('mimo-v2-flash');
+
+    await chooseProvider('openai');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.openai.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('gpt-4o-mini');
+
+    await chooseProvider('deepseek');
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+
+    // 切到自定义只改 provider 标记，保留当前地址 / 模型供继续编辑
+    await chooseProvider('custom');
+    expect(screen.getByText('自定义：手动填写下方模型地址与模型')).toBeTruthy();
+    expect(screen.getByTestId('ai-base-url').props.value).toBe('https://api.deepseek.com/v1');
+    expect(screen.getByTestId('ai-model').props.value).toBe('deepseek-chat');
+    await waitFor(async () => expect(await metaValue('settings_ai_provider')).toBe('custom'));
+
+    // 自定义地址与模型手动填
+    await fireEvent.changeText(screen.getByTestId('ai-base-url'), 'http://192.168.1.5:11434/v1');
+    await fireEvent.changeText(screen.getByTestId('ai-model'), 'qwen2.5:7b');
+    await waitFor(async () => {
+      expect(await metaValue('settings_ai_base_url')).toBe('http://192.168.1.5:11434/v1');
+      expect(await metaValue('settings_ai_model')).toBe('qwen2.5:7b');
+    });
   });
 });

@@ -61,6 +61,7 @@ export const KEPT_SETTINGS = [
   'settings_ai_model',
   'settings_ai_api_key',
   'settings_ai_prompt',
+  'settings_ai_provider',
 ] as const;
 
 /** 抄出旧库里的收藏、足迹与偏好设置 */
