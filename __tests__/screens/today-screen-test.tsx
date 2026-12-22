@@ -1,6 +1,7 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 
 import TodayScreen from '@/app/(tabs)/today';
+import { aiChatKeyOf } from '@/lib/ai';
 import { DAILY_CACHE_KEY, type DailyCache } from '@/lib/daily-cache';
 import { poemForDay, prettyDate, setSetting, shiftDayStr, todayStr, weekdayOf } from '@/lib/db';
 
@@ -267,6 +268,50 @@ describe('<TodayScreen />', () => {
       }
     } finally {
       jest.useRealTimers();
+    }
+  });
+
+  it('没开 AI 解读时首页不显示浮动按钮', async () => {
+    const db = seed();
+    await renderWithTheme(<TodayScreen />, { db });
+    await waitFor(() => expect(screen.getByTestId('today-poem')).toBeTruthy());
+    expect(screen.queryByTestId('ai-float')).toBeNull();
+  });
+
+  it('开了 AI 解读后今日页也有浮动按钮，点开直接读缓存解读', async () => {
+    const db = seed();
+    const today = todayStr();
+    await setSetting(
+      asDb(db),
+      DAILY_CACHE_KEY,
+      JSON.stringify({ [today]: { id: 1, key: 'classic|7', themed: false } }),
+    );
+    await asDb(db).runAsync(
+      `INSERT INTO meta (key, value) VALUES
+         ('settings_ai_enabled','on'),
+         ('settings_ai_base_url','https://api.deepseek.com/v1'),
+         ('settings_ai_model','deepseek-flash'),
+         ('settings_ai_api_key','sk-test')`,
+    );
+    await asDb(db).runAsync(
+      'INSERT INTO meta (key, value) VALUES (?, ?)',
+      aiChatKeyOf(1),
+      JSON.stringify([{ role: 'assistant', content: '今日诗解读缓存' }]),
+    );
+    const originalFetch = global.fetch;
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      await renderWithTheme(<TodayScreen />, { db });
+      await waitFor(() => expect(screen.getByTestId('today-poem')).toBeTruthy());
+      await waitFor(() => expect(screen.getByTestId('ai-float')).toBeTruthy());
+
+      await fireEvent.press(screen.getByTestId('ai-float'));
+      expect(screen.getByTestId('ai-panel')).toBeTruthy();
+      await waitFor(() => expect(screen.getByText('今日诗解读缓存')).toBeTruthy());
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = originalFetch;
     }
   });
 });

@@ -294,9 +294,9 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `Modal` 对话面板：点开时先 `loadAiChat()`，有缓存直接展示且**不发请求**；没有才自动发
   第一次解读并写回缓存。已有解读后底部输入框可继续追问，每一轮都会带上历史消息、成功就
   追加进同一份缓存；失败时回滚这次 question、把文字放回输入框、已有解读保留。
-  - 只有 `settings_ai_enabled` 开启时 `src/app/poem/[id].tsx` 才挂 `<AiAssistant/>`，
-    并按 `poem.id` 做 `key`（翻日换诗会重新挂载）；详情页用 `useFocusEffect` 重读配置，
-    从设置页改完回来立刻生效。
+  - 只有 `settings_ai_enabled` 开启时 `src/app/poem/[id].tsx` 与首页
+    `src/app/(tabs)/today.tsx` 才挂 `<AiAssistant/>`，并按 `poem.id` 做 `key`（翻日换诗会
+    重新挂载）；两个页面都用 `useFocusEffect` 重读配置，从设置页改完回来立刻生效。
   - 组件 testID：`ai-float / ai-panel / ai-close / ai-backdrop / ai-loading / ai-msg-<i> /
     ai-typing / ai-error / ai-retry / ai-input / ai-send`。测试里 `global.fetch` 直接打桩，
     `__tests__/ai-test.ts` 测纯函数 / 缓存 / 请求，`__tests__/screens/poem-ai-test.tsx` 测

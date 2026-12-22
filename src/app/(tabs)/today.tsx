@@ -5,8 +5,10 @@ import { useCallback, useMemo, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AiAssistant } from '@/components/ai-assistant';
 import { PoemActions } from '@/components/poem-actions';
 import { PoemCard } from '@/components/poem-card';
+import { getAiConfig, type AiConfig } from '@/lib/ai';
 import { dailyPrefs, pickForDateCached, prefetchUpcomingDays } from '@/lib/daily-cache';
 import {
   prettyDate,
@@ -28,6 +30,7 @@ export default function TodayScreen() {
   const [date, setDate] = useState(todayStr());
   const [poem, setPoem] = useState<Poem | null>(null);
   const [info, setInfo] = useState<DayInfo | null>(null);
+  const [ai, setAi] = useState<AiConfig | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -50,6 +53,19 @@ export default function TodayScreen() {
         alive = false;
       };
     }, [db, date]),
+  );
+
+  // 从设置页回来时重新读一遍 AI 开关与配置
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      getAiConfig(db)
+        .then((cfg) => alive && setAi(cfg))
+        .catch(() => {});
+      return () => {
+        alive = false;
+      };
+    }, [db]),
   );
 
   const isFuture = date >= todayStr();
@@ -142,6 +158,8 @@ export default function TodayScreen() {
           />
         </View>
       ) : null}
+
+      {poem && ai?.enabled ? <AiAssistant key={poem.id} poem={poem} config={ai} /> : null}
     </View>
   );
 }
