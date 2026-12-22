@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -11,8 +11,10 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   aiErrorMessage,
@@ -38,6 +40,8 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
   const db = useSQLiteContext();
   const { colors } = useTheme();
   const { script } = useScript();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const poem = localizePoem(raw, script);
 
   const [open, setOpen] = useState(false);
@@ -45,6 +49,7 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [input, setInput] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const busyRef = useRef(false);
   const aliveRef = useRef(true);
 
@@ -52,6 +57,22 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
     aliveRef.current = true;
     return () => {
       aliveRef.current = false;
+    };
+  }, []);
+
+  // 输入法弹出时把面板整体抬到键盘上方。Android 开了 edge-to-edge 后
+  // windowSoftInputMode=adjustResize 不再缩小窗口，Modal 里的 KeyboardAvoidingView
+  // 也不可靠，所以直接用键盘高度给 overlay 加 paddingBottom。
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) =>
+      setKeyboardHeight(e.endCoordinates.height),
+    );
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
     };
   }, []);
 
@@ -86,7 +107,10 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
     void startInitial();
   };
 
-  const closePanel = () => setOpen(false);
+  const closePanel = () => {
+    setKeyboardHeight(0);
+    setOpen(false);
+  };
 
   const send = async () => {
     const q = input.trim();
@@ -135,16 +159,28 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={closePanel}>
-        <View style={styles.overlay}>
+        <View
+          testID="ai-overlay"
+          style={[styles.overlay, { paddingBottom: keyboardHeight }]}>
           <Pressable
             testID="ai-backdrop"
             accessibilityLabel="关闭 AI 解读"
             onPress={closePanel}
             style={[StyleSheet.absoluteFill, styles.backdrop]}
           />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.sheetWrap}>
+          <View
+            style={[
+              styles.sheetWrap,
+              {
+                maxHeight: Math.max(
+                  240,
+                  Math.min(
+                    windowHeight * 0.86,
+                    windowHeight - keyboardHeight - insets.top - 12,
+                  ),
+                ),
+              },
+            ]}>
             <View
               testID="ai-panel"
               style={[styles.sheet, { backgroundColor: colors.bg, borderColor: colors.line }]}>
@@ -276,7 +312,7 @@ export function AiAssistant({ poem: raw, config }: { poem: Poem; config: AiConfi
                 </Pressable>
               </View>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
     </>
@@ -306,7 +342,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.65 },
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.32)' },
   backdrop: { backgroundColor: 'transparent' },
-  sheetWrap: { width: '100%', maxHeight: '86%' },
+  sheetWrap: { width: '100%' },
   sheet: {
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,

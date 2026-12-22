@@ -297,8 +297,12 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   - 只有 `settings_ai_enabled` 开启时 `src/app/poem/[id].tsx` 与首页
     `src/app/(tabs)/today.tsx` 才挂 `<AiAssistant/>`，并按 `poem.id` 做 `key`（翻日换诗会
     重新挂载）；两个页面都用 `useFocusEffect` 重读配置，从设置页改完回来立刻生效。
-  - 组件 testID：`ai-float / ai-panel / ai-close / ai-backdrop / ai-loading / ai-msg-<i> /
-    ai-typing / ai-error / ai-retry / ai-input / ai-send`。测试里 `global.fetch` 直接打桩，
+  - 输入法避让：Android edge-to-edge 下 `adjustResize` 不缩窗口、Modal 里 `KeyboardAvoidingView`
+    也不可靠，所以 `AiAssistant` 自己监听键盘事件（iOS `keyboardWillShow/Hide`、Android
+    `keyboardDidShow/Hide`），把键盘高度加到 overlay 的 `paddingBottom`，并按剩余高度限制
+    面板 `maxHeight`——改输入区时别退回 `KeyboardAvoidingView`。
+  - 组件 testID：`ai-float / ai-overlay / ai-panel / ai-close / ai-backdrop / ai-loading /
+    ai-msg-<i> / ai-typing / ai-error / ai-retry / ai-input / ai-send`。测试里 `global.fetch` 直接打桩，
     `__tests__/ai-test.ts` 测纯函数 / 缓存 / 请求，`__tests__/screens/poem-ai-test.tsx` 测
     按钮条件、缓存命中、追问与失败重试。
 

@@ -1,4 +1,5 @@
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { Keyboard, Platform, StyleSheet } from 'react-native';
 
 import PoemScreen from '@/app/poem/[id]';
 import { aiChatKeyOf } from '@/lib/ai';
@@ -210,5 +211,45 @@ describe('诗词详情 · AI 解读', () => {
     expect(screen.getByText('初始解读')).toBeTruthy();
     expect(screen.queryByText('再讲讲')).toBeNull();
     expect(screen.getByTestId('ai-input').props.value).toBe('再讲讲');
+  });
+
+  it('输入法弹出时面板用键盘高度抬到键盘上方，收起后复位', async () => {
+    g.__ROUTE_PARAMS__ = { id: '1' };
+    const db = seed();
+    await enableAi(db);
+    await asDb(db).runAsync(
+      'INSERT INTO meta (key, value) VALUES (?, ?)',
+      aiChatKeyOf(1),
+      JSON.stringify([{ role: 'assistant', content: '缓存解读' }]),
+    );
+    const listeners: Record<string, (e: { endCoordinates: { height: number } }) => void> = {};
+    const addSpy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((
+      event: string,
+      cb: (e: { endCoordinates: { height: number } }) => void,
+    ) => {
+      listeners[event] = cb;
+      return { remove: jest.fn() } as never;
+    }) as never);
+
+    await renderWithTheme(<PoemScreen />, { db });
+    await waitFor(() => expect(screen.getByTestId('ai-float')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('ai-float'));
+    await waitFor(() => expect(screen.getByText('缓存解读')).toBeTruthy());
+
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    await act(async () => {
+      listeners[showEvent]({ endCoordinates: { height: 300 } });
+    });
+    // 面板顶在键盘上方（overlay 的 paddingBottom），输入框不会被遮住
+    expect(StyleSheet.flatten(screen.getByTestId('ai-overlay').props.style).paddingBottom)
+      .toBe(300);
+
+    await act(async () => {
+      listeners[hideEvent]({ endCoordinates: { height: 0 } });
+    });
+    expect(StyleSheet.flatten(screen.getByTestId('ai-overlay').props.style).paddingBottom)
+      .toBe(0);
+    addSpy.mockRestore();
   });
 });
