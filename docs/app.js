@@ -13,10 +13,6 @@
 
   /* ------------------------------------------------------------ 主题 */
   var THEME_ORDER = ["light", "dark"];
-  var THEME_LABEL = {
-    hans: { light: "浅色", dark: "深色" },
-    hant: { light: "淺色", dark: "深色" },
-  };
   var THEME_ARIA = {
     hans: {
       light: "主题：浅色，点击切到深色",
@@ -35,7 +31,6 @@
   };
 
   var themeToggle = document.getElementById("theme-toggle");
-  var themeLabel = document.getElementById("theme-label");
   var themeIcon = document.getElementById("theme-icon");
   var themeMeta = document.querySelector('meta[name="theme-color"]');
 
@@ -62,7 +57,6 @@
       themeToggle.setAttribute("aria-label", THEME_ARIA[currentLang()][mode]);
     }
     if (themeIcon) themeIcon.innerHTML = ICON[mode];
-    if (themeLabel) themeLabel.textContent = THEME_LABEL[currentLang()][mode];
     if (persist) {
       try {
         localStorage.setItem("dp-theme", mode);
@@ -184,7 +178,7 @@
     var titleOut = lang === "hant" ? HANS_TO_HANT[hansTitle.trim()] : null;
     document.title = titleOut || hansTitle;
 
-    if (langLabel) langLabel.textContent = lang === "hant" ? "简体" : "繁體";
+    if (langLabel) langLabel.textContent = lang === "hant" ? "简" : "繁";
     if (langToggle) {
       langToggle.setAttribute(
         "aria-label",
@@ -193,7 +187,6 @@
     }
     if (themeToggle)
       themeToggle.setAttribute("aria-label", THEME_ARIA[lang][mode]);
-    if (themeLabel) themeLabel.textContent = THEME_LABEL[lang][mode];
 
     if (persist) {
       try {

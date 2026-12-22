@@ -519,7 +519,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `just docs-check` 只校验不写盘（对不上退出码 1）。
   - 别把逐字转换塞进运行时（`opencc-js` 的浏览器包 2.3MB，且会翻坏「后台 / 里面 / 皇后」这类词）。
   - 键里带换行 / 缩进也能对上（两边都从同一份 HTML 抠），但整段重排过就要重跑。
-  - 动态文案（两态主题、按钮 aria）写在 `app.js` 里自己维护，**不进对照表**；
+  - 动态文案（按钮 aria、繁简按钮的 繁 / 简）写在 `app.js` 里自己维护，**不进对照表**；
     它们所在的元素挂 `data-no-i18n`，`collect()` 会跳过。
 - **主题两态**：`浅色 / 深色`，点击在两者之间切换，selection 存 `localStorage.dp-theme`
   （`light` / `dark`）。**不再跟随系统**（旧的 `auto` / 无值 / 脏值一律按**深色**兜底），
