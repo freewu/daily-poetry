@@ -519,13 +519,12 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `just docs-check` 只校验不写盘（对不上退出码 1）。
   - 别把逐字转换塞进运行时（`opencc-js` 的浏览器包 2.3MB，且会翻坏「后台 / 里面 / 皇后」这类词）。
   - 键里带换行 / 缩进也能对上（两边都从同一份 HTML 抠），但整段重排过就要重跑。
-  - 动态文案（三态主题、按钮 aria）写在 `app.js` 里自己维护，**不进对照表**；
+  - 动态文案（两态主题、按钮 aria）写在 `app.js` 里自己维护，**不进对照表**；
     它们所在的元素挂 `data-no-i18n`，`collect()` 会跳过。
-- **主题三态**：`跟随系统 / 浅色 / 深色`，循环切换，selection 存 `localStorage.dp-theme`
-  （`auto` 是**删键**，不是写 `"auto"`）。首屏 `<head>` 里的内联脚本先定一次
-  `data-theme`（避免刷新闪白），`app.js` 再接管按钮与 `matchMedia` 的 `change`。
-  **取不到系统偏好**（没有 `matchMedia`、或读不到）一律按**深色**——深色是纸墨主题的主场。
-  注意 Chrome `--headless` 默认报 `prefers-color-scheme: dark`，别看错成「跟随系统没生效」。
+- **主题两态**：`浅色 / 深色`，点击在两者之间切换，selection 存 `localStorage.dp-theme`
+  （`light` / `dark`）。**不再跟随系统**（旧的 `auto` / 无值 / 脏值一律按**深色**兜底），
+  首屏 `<head>` 里的内联脚本先定一次 `data-theme`（避免刷新闪白），`app.js` 再接管按钮、
+  图标、文案与 `meta[name="theme-color"]`（浅色 `#f4edda` / 深色 `#181510`）。
 - **语言**：`localStorage.dp-lang`（`hans|hant`）；首屏内联脚本按 `navigator.languages`
   挑第一个 `zh` 的变体（`Hant` / `-TW|-HK|-MO` 走繁体），没存过就跟随浏览器。
   `data-theme` / `data-lang` 都挂在 `<html>` 上，CSS 靠 `:root[data-theme="dark"]` 换 token

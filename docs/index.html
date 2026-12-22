@@ -11,16 +11,7 @@
     <link rel="icon" href="assets/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="assets/icon.png" />
     <link rel="stylesheet" href="style.css" />
-    <meta
-      name="theme-color"
-      content="#f4edda"
-      media="(prefers-color-scheme: light)"
-    />
-    <meta
-      name="theme-color"
-      content="#181510"
-      media="(prefers-color-scheme: dark)"
-    />
+    <meta name="theme-color" content="#181510" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="每日诗词 · 每一天，遇见不一样的诗词" />
     <meta
@@ -29,8 +20,7 @@
     />
     <meta property="og:image" content="assets/screenshots/today.png" />
     <script>
-      /* 主题：先按「上次手动选择 → 系统 → 深色」定下来，避免首屏闪白。
-         取不到系统偏好（老浏览器 / 不支持 matchMedia）时按深色处理。 */
+      /* 主题：两态，先按「上次选择 → 深色」定下来，避免首屏闪白。 */
       (function () {
         var root = document.documentElement;
         var theme = "dark";
@@ -38,9 +28,6 @@
           var saved = localStorage.getItem("dp-theme");
           if (saved === "light" || saved === "dark") {
             theme = saved;
-          } else if (window.matchMedia) {
-            var mq = window.matchMedia("(prefers-color-scheme: dark)");
-            theme = mq && mq.matches ? "dark" : mq ? "light" : "dark";
           }
         } catch (e) {
           theme = "dark";
@@ -139,7 +126,7 @@
                 stroke-linecap="round"
               />
             </svg>
-            <span class="ghost-btn__label" id="theme-label">跟随系统</span>
+            <span class="ghost-btn__label" id="theme-label">深色</span>
           </button>
           <a class="btn btn--primary btn--sm" href="#download">下载</a>
         </div>
@@ -523,7 +510,7 @@
               </span>
               <h3>纸墨双主题</h3>
               <p>
-                宣纸底、朱砂印，配一个夜读用的深色。跟随系统，也可以自己钉住；
+                宣纸底、朱砂印，配一个夜读用的深色。浅色 / 深色一键切换；
                 应用图标就是那枚印章。
               </p>
             </article>

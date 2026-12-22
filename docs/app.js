@@ -1,5 +1,5 @@
 /* 每日诗词 · 官网交互
- * 1. 深浅色：跟随系统 / 浅色 / 深色，三态循环；取不到系统偏好时按深色
+ * 1. 深浅色：浅色 / 深色，两态切换；默认深色
  * 2. 简繁：整页文本按 i18n.js 的字典替换（字典由 tool/docs-i18n.mjs 生成）
  * 3. 截图灯箱、滚动显现、导航高亮
  */
@@ -7,34 +7,28 @@
   "use strict";
 
   var root = document.documentElement;
-  var mq = window.matchMedia
-    ? window.matchMedia("(prefers-color-scheme: dark)")
-    : null;
   var reduceMotion =
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ------------------------------------------------------------ 主题 */
-  var THEME_ORDER = ["auto", "light", "dark"];
+  var THEME_ORDER = ["light", "dark"];
   var THEME_LABEL = {
-    hans: { auto: "跟随系统", light: "浅色", dark: "深色" },
-    hant: { auto: "跟隨系統", light: "淺色", dark: "深色" },
+    hans: { light: "浅色", dark: "深色" },
+    hant: { light: "淺色", dark: "深色" },
   };
   var THEME_ARIA = {
     hans: {
-      auto: "主题：跟随系统，点击切到浅色",
       light: "主题：浅色，点击切到深色",
-      dark: "主题：深色，点击切到跟随系统",
+      dark: "主题：深色，点击切到浅色",
     },
     hant: {
-      auto: "主題：跟隨系統，點擊切到淺色",
       light: "主題：淺色，點擊切到深色",
-      dark: "主題：深色，點擊切到跟隨系統",
+      dark: "主題：深色，點擊切到淺色",
     },
   };
-  /* 图标：跟随系统 = 半明半暗，浅色 = 太阳，深色 = 月亮 */
+  /* 图标：浅色 = 太阳，深色 = 月亮 */
   var ICON = {
-    auto: '<circle cx="12" cy="12" r="8.5" fill="none"/><path d="M12 3.5v17" stroke-linecap="round"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none"/>',
     light:
       '<circle cx="12" cy="12" r="4.2" fill="none"/><path d="M12 2.2v2.4M12 19.4v2.4M2.2 12h2.4M19.4 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" stroke-linecap="round"/>',
     dark: '<path d="M20 14.3A8.6 8.6 0 0 1 9.7 4a8.7 8.7 0 1 0 10.3 10.3Z" fill="none" stroke-linejoin="round"/>',
@@ -43,42 +37,35 @@
   var themeToggle = document.getElementById("theme-toggle");
   var themeLabel = document.getElementById("theme-label");
   var themeIcon = document.getElementById("theme-icon");
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
 
   function storedTheme() {
     try {
       var v = localStorage.getItem("dp-theme");
-      return v === "light" || v === "dark" ? v : "auto";
+      return v === "light" ? "light" : "dark";
     } catch (e) {
-      return "auto";
+      return "dark";
     }
   }
 
-  var themeMode =
-    root.getAttribute("data-theme") === "light" ? "light" : "dark";
-  /* 首屏内联脚本已经定过一次；这里把「手动钉住」和「跟随系统」区分开 */
+  /* 首屏内联脚本已经定过一次；这里恢复给按钮和截图用 */
   var mode = storedTheme();
 
-  function effectiveTheme(m) {
-    if (m === "light" || m === "dark") return m;
-    /* auto：系统说浅色才算浅色；说不清（没有 matchMedia）一律深色 */
-    if (!mq) return "dark";
-    return mq.matches ? "dark" : "light";
-  }
-
   function applyTheme(m, persist) {
-    mode = m;
-    themeMode = effectiveTheme(m);
-    root.setAttribute("data-theme", themeMode);
-    applyShotTheme(themeMode);
-    if (themeToggle) {
-      themeToggle.setAttribute("aria-label", THEME_ARIA[currentLang()][m]);
+    mode = m === "light" ? "light" : "dark";
+    root.setAttribute("data-theme", mode);
+    applyShotTheme(mode);
+    if (themeMeta) {
+      themeMeta.setAttribute("content", mode === "light" ? "#f4edda" : "#181510");
     }
-    if (themeIcon) themeIcon.innerHTML = ICON[m];
-    if (themeLabel) themeLabel.textContent = THEME_LABEL[currentLang()][m];
+    if (themeToggle) {
+      themeToggle.setAttribute("aria-label", THEME_ARIA[currentLang()][mode]);
+    }
+    if (themeIcon) themeIcon.innerHTML = ICON[mode];
+    if (themeLabel) themeLabel.textContent = THEME_LABEL[currentLang()][mode];
     if (persist) {
       try {
-        if (m === "auto") localStorage.removeItem("dp-theme");
-        else localStorage.setItem("dp-theme", m);
+        localStorage.setItem("dp-theme", mode);
       } catch (e) {
         /* 隐私模式里存不了，只影响「记住」，不影响本次 */
       }
@@ -91,15 +78,6 @@
         THEME_ORDER[(THEME_ORDER.indexOf(mode) + 1) % THEME_ORDER.length];
       applyTheme(next, true);
     });
-  }
-
-  /* 跟随系统时，系统切了要跟着变 */
-  var onSystemChange = function () {
-    if (mode === "auto") applyTheme("auto", false);
-  };
-  if (mq) {
-    if (mq.addEventListener) mq.addEventListener("change", onSystemChange);
-    else if (mq.addListener) mq.addListener(onSystemChange);
   }
 
   /* ------------------------------------------------------------ 简繁 */
