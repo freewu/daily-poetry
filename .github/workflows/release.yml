@@ -231,6 +231,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          # 只取 apk-v* / ipa-v* 两个安装包，别把 poetry-db 也挂进 Release
+          pattern: '*-v${{ needs.version.outputs.version }}'
           path: dist
           merge-multiple: true
       - name: 挂到 GitHub Release
